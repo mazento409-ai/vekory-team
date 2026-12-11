@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
@@ -79,6 +80,7 @@ fun ThemeScreen() {
         }
     }
     Column(Modifier.fillMaxWidth().glass(24).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Image(painterResource(R.drawable.logo), "Vekory Team", Modifier.size(180.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)))
         Text("خلفيات وأيقونات ثيم شاومي", color = Navy, fontSize = 20.sp)
         Text(status, color = Navy)
         Button(onClick = { pick.launch(arrayOf("*/*")) }) { Text("اختيار الثيم") }
