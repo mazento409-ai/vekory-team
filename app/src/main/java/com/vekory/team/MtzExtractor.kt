@@ -1,29 +1,24 @@
 package com.vekory.team
 
-import java.io.*
-import java.util.zip.*
+import java.io.InputStream
+import java.util.zip.ZipInputStream
 
-// ملف mtz عبارة عن zip، وملف icons اللي جواه zip كمان
 object MtzExtractor {
     private val image = Regex(".*\\.(png|jpe?g|webp)$", RegexOption.IGNORE_CASE)
 
-    fun extract(input: InputStream, output: OutputStream): Int {
-        var count = 0
-        ZipOutputStream(output).use { out ->
-            fun walk(zip: ZipInputStream, prefix: String) {
-                while (true) {
-                    val e = zip.nextEntry ?: break
-                    val name = prefix + e.name
-                    if (e.name == "icons" && prefix.isEmpty()) walk(ZipInputStream(zip), "icons/")
-                    else if (!e.isDirectory && image.matches(name) && ".." !in name &&
-                        (name.startsWith("wallpaper/") || name.startsWith("icons/"))) {
-                        out.putNextEntry(ZipEntry(name)); zip.copyTo(out); out.closeEntry(); count++
-                    }
-                }
+    fun read(input: InputStream): Map<String, ByteArray> {
+        val files = linkedMapOf<String, ByteArray>()
+        fun walk(zip: ZipInputStream, prefix: String) {
+            while (true) {
+                val e = zip.nextEntry ?: break
+                val name = prefix + e.name
+                if (e.name == "icons" && prefix.isEmpty()) walk(ZipInputStream(zip), "icons/")
+                else if (!e.isDirectory && image.matches(name) && ".." !in name &&
+                    (name.startsWith("wallpaper/") || name.startsWith("icons/"))) files[name] = zip.readBytes()
             }
-            walk(ZipInputStream(input), "")
         }
-        require(count > 0)
-        return count
+        walk(ZipInputStream(input), "")
+        require(files.isNotEmpty())
+        return files
     }
 }
