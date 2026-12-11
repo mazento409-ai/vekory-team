@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
@@ -39,8 +40,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (!AppSignature.isValid(this)) { finish(); return }
         enableEdgeToEdge()
+        Prefs.load(this)
         setContent {
-            dark = isSystemInDarkTheme()
+            dark = Prefs.theme != 2
             var splash by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { delay(2000); splash = false }
             Crossfade(splash, animationSpec = tween(500), label = "start") { if (it) Splash() else Home() }
@@ -50,13 +52,17 @@ class MainActivity : ComponentActivity() {
 
 private var dark by mutableStateOf(true)
 val Ink get() = if (dark) Color.White else Color(0xFF0D1B2A)
-private val Light get() = if (dark) Color(0xFF29B6F6) else Color(0xFF0288D1)
-private val Back get() = Brush.verticalGradient(
-    if (dark) listOf(Color(0xFF0A192F), Color(0xFF112240))
-    else listOf(Color(0xFFE0F7FA), Color(0xFFB3E5FC), Color(0xFF81D4FA)))
+private val Light get() = when (Prefs.theme) {
+    3 -> Color(0xFF00E5C0); 4 -> Color(0xFFFFC857); else -> if (dark) Color(0xFF29B6F6) else Color(0xFF0288D1) }
+private val Back get() = Brush.verticalGradient(when {
+    Prefs.theme == 1 -> listOf(Color(0xFF023047), Color(0xFF045A7A))
+    Prefs.theme == 2 -> listOf(Color(0xFFF1F4F8), Color(0xFFC3CDD9))
+    Prefs.theme == 3 -> listOf(Color(0xFF04202C), Color(0xFF0B5D5A))
+    Prefs.theme == 4 -> listOf(Color(0xFF0B0B0F), Color(0xFF2A2008))
+    else -> listOf(Color.Black, Color.Black, Color(0xFF111A45), Color(0xFF2B3A80)) })
 
 fun Modifier.glass(radius: Int) = clip(RoundedCornerShape(radius.dp))
-    .background(Color(0x38FFFFFF))
+    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = Prefs.alpha), Color(0xFF6C8CFF).copy(alpha = Prefs.alpha * 0.5f))))
     .border(1.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(radius.dp))
 
 @Composable
@@ -83,13 +89,18 @@ fun Home() {
     // خارج AnimatedContent عشان الثيم يفضل محفوظ لما تغير التبويب
     val themes: @Composable () -> Unit = themeScreen()
     Box(Modifier.fillMaxSize().background(Back).systemBarsPadding().padding(16.dp)) {
-        AnimatedContent(tab, Modifier.fillMaxSize().padding(bottom = 80.dp), label = "page",
+        val bias by animateFloatAsState(if (tab == 1) -1f else 1f, spring(0.7f, 150f), label = "bar")
+        val top by animateDpAsState(if (tab == 1) 80.dp else 0.dp, label = "top")
+        val bottom by animateDpAsState(if (tab == 1) 0.dp else 80.dp, label = "bottom")
+        if (tab != 1) Bubbles(Light)
+        AnimatedContent(tab, Modifier.fillMaxSize().padding(top = top, bottom = bottom), label = "page",
             transitionSpec = { (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(150)) }) {
             if (it == 0) themes()
             else if (it == 1) ChatScreen()
+            else if (it == 3) SettingsScreen()
             else Box(Modifier.fillMaxSize(), Alignment.Center) { Text("${tabs[it].first}: قريباً", color = Light) }
         }
-        BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(68.dp).glass(34).padding(5.dp)) {
+        BoxWithConstraints(Modifier.align(BiasAlignment(0f, bias)).fillMaxWidth().height(68.dp).glass(34).padding(5.dp)) {
             val w = maxWidth / tabs.size
             val x by animateDpAsState(w * tab, spring(dampingRatio = 0.65f, stiffness = 300f), label = "pill")
             Box(Modifier.offset(x = x).width(w).fillMaxHeight().glass(30))
@@ -113,7 +124,7 @@ fun GlassButton(text: String, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) 0.93f else 1f, spring(0.4f), label = "b")
-    Box(Modifier.fillMaxWidth().scale(s).glass(18).clickable(src, null, onClick = onClick).padding(14.dp), Alignment.Center) {
+    Box(Modifier.fillMaxWidth().appear(0).scale(s).glass(18).clickable(src, null, onClick = onClick).padding(14.dp), Alignment.Center) {
         Text(text, color = Ink)
     }
 }
@@ -161,7 +172,9 @@ fun themeScreen(): @Composable () -> Unit {
     return {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.fillMaxWidth().height(180.dp).glass(28).clickable { pick.launch(arrayOf("*/*")) },
+            val pulse by rememberInfiniteTransition(label = "p").animateFloat(0.97f, 1.02f,
+                infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "s")
+            Column(Modifier.fillMaxWidth().height(180.dp).scale(pulse).glass(28).clickable { pick.launch(arrayOf("*/*")) },
                 Arrangement.Center, Alignment.CenterHorizontally) {
                 Text("+", color = Light, fontSize = 64.sp)
                 Text("Files", color = Ink, fontSize = 20.sp)
